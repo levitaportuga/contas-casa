@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b1120">
     <title>Contas de Casa — Gestão Pessoal</title>
+    <!-- Ícone Minimalista (Favicon) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Crect width='120' height='120' rx='28' fill='%230f172a'/%3E%3Cpath d='M26 57L60 28L94 57' stroke='%233b82f6' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M36 52V84C36 87.3 38.7 90 42 90H78C81.3 90 84 87.3 84 84V52' stroke='%23f8fafc' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M67 60.5C65.2 58.6 62.7 57.5 60 57.5C54.5 57.5 50 61.8 50 67.5C50 73.2 54.5 77.5 60 77.5C62.7 77.5 65.2 76.4 67 74.5' stroke='%2338bdf8' stroke-width='5.5' stroke-linecap='round'/%3E%3Cpath d='M47 64.5H61M47 70.5H59' stroke='%2338bdf8' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Fonte Inter -->
@@ -54,9 +57,55 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
+        /* Animação do ecrã de abertura (Splash Screen) */
+        @keyframes splashIconIn {
+            0% { opacity: 0; transform: scale(0.85) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes splashBar {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .animate-splash-in {
+            animation: splashIconIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-splash-bar {
+            animation: splashBar 0.9s ease-in-out infinite;
+        }
     </style>
 </head>
 <body class="min-h-screen bg-surface-950 text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-200">
+
+    <!-- Ecrã de Abertura (Splash Screen) -->
+    <div id="splashScreen" class="fixed inset-0 z-[100] bg-surface-950 flex flex-col items-center justify-center transition-opacity duration-500">
+        <div class="animate-splash-in flex flex-col items-center">
+            <div class="w-24 h-24 rounded-3xl shadow-2xl shadow-blue-950/60 mb-5">
+                <svg class="w-full h-full" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="splashBgGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#1e293b"/>
+                            <stop offset="100%" stop-color="#0f172a"/>
+                        </linearGradient>
+                        <linearGradient id="splashAccentGrad" x1="24" y1="24" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#60a5fa"/>
+                            <stop offset="100%" stop-color="#2563eb"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="120" height="120" rx="28" fill="url(#splashBgGrad)"/>
+                    <rect x="2" y="2" width="116" height="116" rx="26" stroke="#3b82f6" stroke-opacity="0.3" stroke-width="2"/>
+                    <path d="M26 57L60 28L94 57" stroke="url(#splashAccentGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M36 52V84C36 87.3137 38.6863 90 42 90H78C81.3137 90 84 87.3137 84 84V52" stroke="#f8fafc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M67 60.5C65.2 58.6 62.7 57.5 60 57.5C54.5 57.5 50 61.8 50 67.5C50 73.2 54.5 77.5 60 77.5C62.7 77.5 65.2 76.4 67 74.5" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+                    <path d="M47 64.5H61M47 70.5H59" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <h2 class="text-xl font-bold tracking-tight text-white">Contas de Casa</h2>
+            <p class="text-xs text-slate-400 mt-1">Gestão pessoal &amp; alertas</p>
+            <div class="w-24 h-1 bg-slate-800 rounded-full overflow-hidden mt-5">
+                <div class="w-full h-full bg-gradient-to-r from-transparent via-blue-500 to-transparent animate-splash-bar"></div>
+            </div>
+        </div>
+    </div>
 
     <!-- Container Principal -->
     <div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-24 sm:pb-12">
@@ -65,9 +114,24 @@
         <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-8">
             <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5M5.25 9.75V19.5a1.5 1.5 0 001.5 1.5h10.5a1.5 1.5 0 001.5-1.5V9.75M9.75 21v-6a1.5 1.5 0 011.5-1.5h1.5a1.5 1.5 0 011.5 1.5v6"/>
+                    <div class="w-11 h-11 rounded-xl overflow-hidden shadow-md shadow-blue-950/40 shrink-0">
+                        <svg class="w-full h-full" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logótipo Contas de Casa">
+                            <defs>
+                                <linearGradient id="headerBgGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+                                    <stop offset="0%" stop-color="#1e293b"/>
+                                    <stop offset="100%" stop-color="#0f172a"/>
+                                </linearGradient>
+                                <linearGradient id="headerAccentGrad" x1="24" y1="24" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+                                    <stop offset="0%" stop-color="#60a5fa"/>
+                                    <stop offset="100%" stop-color="#2563eb"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="120" height="120" rx="28" fill="url(#headerBgGrad)"/>
+                            <rect x="2" y="2" width="116" height="116" rx="26" stroke="#3b82f6" stroke-opacity="0.3" stroke-width="2"/>
+                            <path d="M26 57L60 28L94 57" stroke="url(#headerAccentGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M36 52V84C36 87.3137 38.6863 90 42 90H78C81.3137 90 84 87.3137 84 84V52" stroke="#f8fafc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M67 60.5C65.2 58.6 62.7 57.5 60 57.5C54.5 57.5 50 61.8 50 67.5C50 73.2 54.5 77.5 60 77.5C62.7 77.5 65.2 76.4 67 74.5" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+                            <path d="M47 64.5H61M47 70.5H59" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
                         </svg>
                     </div>
                     <div class="min-w-0">
@@ -1490,6 +1554,15 @@
         loadCloudConfig();
         renderAll();
         backgroundStartupSync();
+
+        // Esconder suavemente o ecrã de abertura
+        const splashScreen = document.getElementById('splashScreen');
+        if (splashScreen) {
+            setTimeout(() => {
+                splashScreen.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => splashScreen.remove(), 500);
+            }, 650);
+        }
     </script>
 </body>
 </html>
