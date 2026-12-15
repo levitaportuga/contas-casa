@@ -106,4 +106,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Contas-de-Casa-APK
-          path: android/app/build/outputs/apk/debug/app-debug.ap
+          path: android/app/build/outputs/apk/debug/app-debug.apk
