@@ -27,14 +27,62 @@ jobs:
       - name: Preparar ficheiros web
         run: |
           mkdir -p www
-          cp index.html www/index.html
+          if [ -f "www/index.html" ]; then
+            echo "www/index.html já existe."
+          else
+            HTML_FILE=$(find . -maxdepth 3 -iname "*.html" ! -path "./www/*" ! -path "./node_modules/*" | head -n 1)
+            if [ -z "$HTML_FILE" ]; then
+              echo "ERRO: Nenhum ficheiro .html encontrado no repositório!"
+              ls -la
+              exit 1
+            fi
+            echo "A copiar $HTML_FILE para www/index.html"
+            cp "$HTML_FILE" www/index.html
+          fi
+
+      - name: Preparar ícone da App
+        run: |
+          mkdir -p assets
+          ICON_FILE=$(find . -maxdepth 2 \( -iname "icon.png" -o -iname "icon.jpg" -o -iname "icon.jpeg" \) ! -path "./node_modules/*" | head -n 1)
+          if [ -n "$ICON_FILE" ]; then
+            echo "Ícone personalizado encontrado: $ICON_FILE"
+            sudo apt-get update && sudo apt-get install -y imagemagick
+            convert "$ICON_FILE" -resize 1024x1024^ -gravity center -extent 1024x1024 assets/icon_converted.png
+            mv assets/icon_converted.png assets/icon.png
+            cp assets/icon.png assets/splash.png
+          else
+            echo "Nenhum ficheiro icon.png/icon.jpg encontrado. A usar ícone SVG padrão..."
+            sudo apt-get update && sudo apt-get install -y librsvg2-bin
+            cat << 'EOF' > assets/icon.svg
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+              <defs>
+                <linearGradient id="bg" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#1e293b"/>
+                  <stop offset="100%" stop-color="#0f172a"/>
+                </linearGradient>
+                <linearGradient id="accent" x1="24" y1="24" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#60a5fa"/>
+                  <stop offset="100%" stop-color="#2563eb"/>
+                </linearGradient>
+              </defs>
+              <rect width="120" height="120" fill="url(#bg)"/>
+              <path d="M26 57L60 28L94 57" stroke="url(#accent)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M36 52V84C36 87.3137 38.6863 90 42 90H78C81.3137 90 84 87.3137 84 84V52" stroke="#f8fafc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M67 60.5C65.2 58.6 62.7 57.5 60 57.5C54.5 57.5 50 61.8 50 67.5C50 73.2 54.5 77.5 60 77.5C62.7 77.5 65.2 76.4 67 74.5" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+              <path d="M47 64.5H61M47 70.5H59" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
+            </svg>
+          EOF
+            rsvg-convert -w 1024 -h 1024 assets/icon.svg -o assets/icon.png
+            cp assets/icon.png assets/splash.png
+          fi
 
       - name: Instalar e configurar Capacitor
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets
           npx cap init "Contas de Casa" "com.contascasa.app" --web-dir=www
           npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#0f172a' --splashBackgroundColor '#0b1120'
           npx cap sync android
 
       - name: Compilar APK (Debug)
