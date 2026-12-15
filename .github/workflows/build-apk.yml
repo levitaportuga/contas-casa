@@ -43,15 +43,26 @@ jobs:
       - name: Preparar ícone da App
         run: |
           mkdir -p assets
-          ICON_FILE=$(find . -maxdepth 2 \( -iname "icon.png" -o -iname "icon.jpg" -o -iname "icon.jpeg" \) ! -path "./node_modules/*" | head -n 1)
+          ICON_FILE=$(find . -maxdepth 2 \( -iname "icon.png" -o -iname "icon.jpg" -o -iname "icon.jpeg" -o -iname "icon.webp" \) ! -path "./node_modules/*" | head -n 1)
           if [ -n "$ICON_FILE" ]; then
             echo "Ícone personalizado encontrado: $ICON_FILE"
-            sudo apt-get update && sudo apt-get install -y imagemagick
-            convert "$ICON_FILE" -resize 1024x1024^ -gravity center -extent 1024x1024 assets/icon_converted.png
+            file "$ICON_FILE"
+            sudo apt-get update && sudo apt-get install -y python3-pil
+            python3 - "$ICON_FILE" << 'PYEOF'
+          import sys
+          from PIL import Image, ImageOps
+
+          src = sys.argv[1]
+          img = Image.open(src).convert("RGBA")
+          resample = getattr(Image, "Resampling", Image).LANCZOS
+          img = ImageOps.fit(img, (1024, 1024), method=resample)
+          img.save("assets/icon_converted.png", "PNG")
+          PYEOF
             mv assets/icon_converted.png assets/icon.png
             cp assets/icon.png assets/splash.png
+            echo "Ícone convertido com sucesso para PNG 1024x1024!"
           else
-            echo "Nenhum ficheiro icon.png/icon.jpg encontrado. A usar ícone SVG padrão..."
+            echo "Nenhum ficheiro icon encontrado. A usar ícone SVG padrão..."
             sudo apt-get update && sudo apt-get install -y librsvg2-bin
             cat << 'EOF' > assets/icon.svg
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
@@ -95,4 +106,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Contas-de-Casa-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/app-debug.ap
