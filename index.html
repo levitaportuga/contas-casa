@@ -145,6 +145,13 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-2.5">
+                <button id="btnOpenNotifications" type="button" class="relative inline-flex items-center justify-center p-2.5 rounded-xl bg-surface-800 hover:bg-slate-700/80 active:bg-slate-700 text-slate-200 border border-slate-700/80 transition-all cursor-pointer shrink-0" title="Alertas de Vencimento (12:00)" aria-label="Notificações">
+                    <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+                    </svg>
+                    <span id="notifActiveDot" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-surface-800 hidden"></span>
+                </button>
+
                 <button id="btnOpenCloud" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 bg-surface-800 hover:bg-slate-700/80 active:bg-slate-700 text-slate-200 border border-slate-700/80 font-medium text-sm px-3.5 py-2.5 rounded-xl transition-all cursor-pointer">
                     <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z"/>
@@ -347,6 +354,75 @@
         </div>
     </div>
 
+    <!-- Modal: Notificações de Vencimento -->
+    <div id="notifModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm transition-opacity" role="dialog" aria-modal="true" aria-labelledby="notifModalTitle">
+        <div class="bg-surface-900 border border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <!-- Cabeçalho -->
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+                        </svg>
+                    </span>
+                    <h2 id="notifModalTitle" class="text-lg font-semibold text-white">Alertas de Vencimento</h2>
+                </div>
+                <button id="btnCloseNotif" type="button" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer" aria-label="Fechar">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Conteúdo -->
+            <div class="p-5 space-y-4 overflow-y-auto">
+                <label for="notifEnabledToggle" class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-800/90 border border-slate-700/70 cursor-pointer hover:bg-surface-800 transition-colors">
+                    <div>
+                        <span class="block text-sm font-semibold text-white">Notificações ativas</span>
+                        <span class="block text-xs text-slate-400">Avisar às 12:00 (7 dias antes e no dia)</span>
+                    </div>
+                    <div class="relative inline-flex items-center shrink-0">
+                        <input type="checkbox" id="notifEnabledToggle" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-amber-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                    </div>
+                </label>
+
+                <div class="bg-surface-800/60 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs text-slate-300">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">Estado no dispositivo:</span>
+                        <span id="notifStatusLabel" class="font-medium text-slate-200">A verificar...</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">Alertas agendados:</span>
+                        <span id="notifScheduledCount" class="font-semibold text-amber-400">0</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">Horário dos avisos:</span>
+                        <span class="font-medium text-white">12:00 (1 semana antes e no dia)</span>
+                    </div>
+                </div>
+
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Os alertas são atualizados automaticamente sempre que adiciona, edita ou marca uma conta como paga. Funciona mesmo com a aplicação fechada no Android.
+                </p>
+
+                <button id="btnTestNotification" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-surface-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition-all cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+                    </svg>
+                    <span>Testar notificação (5 segundos)</span>
+                </button>
+            </div>
+
+            <!-- Rodapé -->
+            <div class="px-5 py-3.5 border-t border-slate-800 flex items-center justify-end bg-surface-950/40">
+                <button id="btnDoneNotif" type="button" class="px-5 py-2 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer">
+                    Concluído
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal: Sincronização e Backup no Google Drive -->
     <div id="cloudModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm transition-opacity" role="dialog" aria-modal="true" aria-labelledby="cloudModalTitle">
         <div class="bg-surface-900 border border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
@@ -377,7 +453,7 @@
                     <input type="url" id="cloudScriptUrl" placeholder="https://script.google.com/macros/s/.../exec"
                         class="w-full bg-surface-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
                     <p class="text-xs text-slate-400 mt-1.5">
-                        Os dados são guardados no seu Google Drive através do seu script pessoal.
+                        Use o mesmo URL em todos os telemóveis para sincronizar automaticamente as suas contas.
                     </p>
                 </div>
 
@@ -385,7 +461,7 @@
                 <label for="cloudAutoSync" class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-800/90 border border-slate-700/70 cursor-pointer hover:bg-surface-800 transition-colors">
                     <div>
                         <span class="block text-sm font-semibold text-white">Sincronização automática</span>
-                        <span class="block text-xs text-slate-400">Envia alterações em tempo real para o Drive</span>
+                        <span class="block text-xs text-slate-400">Envia e recebe alterações em tempo real</span>
                     </div>
                     <div class="relative inline-flex items-center shrink-0">
                         <input type="checkbox" id="cloudAutoSync" class="sr-only peer">
@@ -441,7 +517,7 @@
             <!-- Rodapé do Modal -->
             <div class="px-5 py-3.5 border-t border-slate-800 flex items-center justify-end gap-2 bg-surface-950/40">
                 <button id="btnSaveCloudConfig" type="button" class="px-5 py-2 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer">
-                    Guardar Definições
+                    Guardar e Sincronizar
                 </button>
             </div>
         </div>
@@ -480,19 +556,24 @@
 
     <!-- Versão da Aplicação (Canto inferior direito) -->
     <div id="appVersionBadge" class="fixed z-30 pointer-events-none select-none text-[11px] font-mono text-slate-500/90 bg-surface-950/75 backdrop-blur-sm px-2 py-0.5 rounded-md border border-slate-800/70" style="bottom: calc(0.5rem + env(safe-area-inset-bottom)); right: calc(0.75rem + env(safe-area-inset-right));">
-        v1.0.4
+        v1.0.6
     </div>
 
     <script>
         /**
          * Gestão de Contas de Casa
-         * Armazenamento local (localStorage), sincronização em tempo real com Google Drive (Apps Script),
+         * Armazenamento local (localStorage), sincronização bidirecional inteligente com Google Drive (Apps Script),
+         * notificações nativas Android (1 semana antes e no dia às 12:00),
          * backup manual JSON, filtros por estado, cálculo de vencimentos e cópia rápida.
          */
 
-        const APP_VERSION = '1.0.4';
+        const APP_VERSION = '1.0.6';
         const STORAGE_KEY = 'contas_casa_pt_v1';
         const CLOUD_CONFIG_KEY = 'contas_casa_cloud_config_v1';
+        const NOTIF_CONFIG_KEY = 'contas_casa_notif_config_v1';
+        const NOTIF_CHANNEL_ID = 'contas_vencimento';
+        const NOTIF_HOUR = 12; // 12:00
+        const AUTO_PULL_INTERVAL_MS = 30000; // Verifica atualizações de outros telemóveis a cada 30s
 
         // Estado da aplicação
         let bills = [];
@@ -504,9 +585,18 @@
         let cloudConfig = {
             scriptUrl: '',
             autoSync: true,
-            lastSync: null
+            lastSync: null,
+            localUpdatedAt: null
         };
         let syncDebounceTimer = null;
+        let isSyncInFlight = false;
+        let autoPullTimer = null;
+
+        // Estado das notificações
+        let notifConfig = {
+            enabled: true
+        };
+        let lastScheduledCount = 0;
 
         // Elementos DOM
         const statTotalUnpaid = document.getElementById('statTotalUnpaid');
@@ -535,6 +625,13 @@
         // Modal Eliminar
         const deleteModal = document.getElementById('deleteModal');
         const deleteModalText = document.getElementById('deleteModalText');
+
+        // Elementos Notificações
+        const notifModal = document.getElementById('notifModal');
+        const notifActiveDot = document.getElementById('notifActiveDot');
+        const notifEnabledToggle = document.getElementById('notifEnabledToggle');
+        const notifStatusLabel = document.getElementById('notifStatusLabel');
+        const notifScheduledCount = document.getElementById('notifScheduledCount');
 
         // Elementos Nuvem / Drive
         const syncStatusBtn = document.getElementById('syncStatusBtn');
@@ -620,6 +717,236 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function parseIsoTimestamp(isoStr) {
+            if (!isoStr) return 0;
+            const ms = Date.parse(isoStr);
+            return Number.isNaN(ms) ? 0 : ms;
+        }
+
+        function buildNoCacheUrl(baseUrl) {
+            const sep = baseUrl.includes('?') ? '&' : '?';
+            return `${baseUrl}${sep}t=${Date.now()}`;
+        }
+
+        // ==========================================
+        // Notificações Locais (Android / Capacitor)
+        // ==========================================
+
+        function getLocalNotificationsPlugin() {
+            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+                return window.Capacitor.Plugins.LocalNotifications;
+            }
+            return null;
+        }
+
+        function loadNotifConfig() {
+            try {
+                const raw = localStorage.getItem(NOTIF_CONFIG_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    notifConfig.enabled = parsed.enabled !== undefined ? Boolean(parsed.enabled) : true;
+                }
+            } catch (err) {
+                console.error('Erro ao carregar definições de notificação:', err);
+            }
+            updateNotifBadgeUI();
+        }
+
+        function saveNotifConfig() {
+            try {
+                localStorage.setItem(NOTIF_CONFIG_KEY, JSON.stringify(notifConfig));
+            } catch (err) {
+                console.error('Erro ao guardar definições de notificação:', err);
+            }
+            updateNotifBadgeUI();
+        }
+
+        function updateNotifBadgeUI() {
+            if (notifConfig.enabled) {
+                notifActiveDot.classList.remove('hidden');
+            } else {
+                notifActiveDot.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Constrói a lista de alertas futuros (7 dias antes às 12h e no dia do vencimento às 12h)
+         */
+        function buildUpcomingNotificationsList() {
+            const nowMs = Date.now();
+            const notifications = [];
+            let nextId = 1000;
+
+            bills.forEach(bill => {
+                if (bill.paid || !bill.dueDate) return;
+                const [year, month, day] = bill.dueDate.split('-').map(Number);
+                if (!year || !month || !day) return;
+
+                const riskSuffix = bill.atRisk ? ' ⚠️ Em risco de corte!' : '';
+
+                // 1. Aviso 7 dias antes às 12:00
+                const weekBeforeDate = new Date(year, month - 1, day - 7, NOTIF_HOUR, 0, 0, 0);
+                if (weekBeforeDate.getTime() > nowMs + 5000) {
+                    notifications.push({
+                        id: nextId++,
+                        title: `Falta 1 semana: ${bill.supplier}`,
+                        body: `Vence a ${formatDatePT(bill.dueDate)} • Valor: ${formatEuro(bill.amount)}${riskSuffix}`,
+                        channelId: NOTIF_CHANNEL_ID,
+                        schedule: {
+                            at: weekBeforeDate,
+                            allowWhileIdle: true
+                        }
+                    });
+                }
+
+                // 2. Aviso no próprio dia do vencimento às 12:00
+                const dueDayDate = new Date(year, month - 1, day, NOTIF_HOUR, 0, 0, 0);
+                if (dueDayDate.getTime() > nowMs + 5000) {
+                    notifications.push({
+                        id: nextId++,
+                        title: `Vence HOJE: ${bill.supplier}`,
+                        body: `Valor a pagar: ${formatEuro(bill.amount)}${riskSuffix}`,
+                        channelId: NOTIF_CHANNEL_ID,
+                        schedule: {
+                            at: dueDayDate,
+                            allowWhileIdle: true
+                        }
+                    });
+                }
+            });
+
+            return notifications;
+        }
+
+        /**
+         * Reagenda todas as notificações nativas no Android
+         */
+        async function syncBillNotifications(requestPermissionIfNeeded = false) {
+            const LocalNotifications = getLocalNotificationsPlugin();
+            const upcoming = notifConfig.enabled ? buildUpcomingNotificationsList() : [];
+            lastScheduledCount = upcoming.length;
+
+            if (!LocalNotifications) {
+                updateNotifModalStatus('Modo Navegador (ativo no APK)', upcoming.length);
+                return;
+            }
+
+            try {
+                // Criar canal de alta prioridade no Android 8+
+                if (typeof LocalNotifications.createChannel === 'function') {
+                    await LocalNotifications.createChannel({
+                        id: NOTIF_CHANNEL_ID,
+                        name: 'Avisos de Vencimento',
+                        description: 'Alertas 1 semana antes e no dia do vencimento às 12:00',
+                        importance: 4,
+                        visibility: 1,
+                        vibration: true
+                    });
+                }
+
+                let perm = await LocalNotifications.checkPermissions();
+                if (perm.display !== 'granted' && requestPermissionIfNeeded && notifConfig.enabled) {
+                    perm = await LocalNotifications.requestPermissions();
+                }
+
+                // Cancelar agendamentos anteriores para evitar duplicados ou contas já pagas
+                const pending = await LocalNotifications.getPending();
+                if (pending && Array.isArray(pending.notifications) && pending.notifications.length > 0) {
+                    const idsToCancel = pending.notifications
+                        .filter(n => n.id >= 1000 && n.id < 900000)
+                        .map(n => ({ id: n.id }));
+                    if (idsToCancel.length > 0) {
+                        await LocalNotifications.cancel({ notifications: idsToCancel });
+                    }
+                }
+
+                if (!notifConfig.enabled) {
+                    updateNotifModalStatus('Desativadas pelo utilizador', 0);
+                    return;
+                }
+
+                if (perm.display !== 'granted') {
+                    updateNotifModalStatus('Permissão recusada no Android', 0);
+                    return;
+                }
+
+                if (upcoming.length > 0) {
+                    await LocalNotifications.schedule({ notifications: upcoming });
+                }
+
+                updateNotifModalStatus('Ativas no Android', upcoming.length);
+            } catch (err) {
+                console.error('Erro ao agendar notificações:', err);
+                updateNotifModalStatus('Erro ao configurar alertas', 0);
+            }
+        }
+
+        function updateNotifModalStatus(statusText, count) {
+            if (notifStatusLabel) notifStatusLabel.textContent = statusText;
+            if (notifScheduledCount) notifScheduledCount.textContent = String(count);
+        }
+
+        async function sendTestNotification() {
+            const LocalNotifications = getLocalNotificationsPlugin();
+            if (!LocalNotifications) {
+                showToast('O teste de notificação nativa funciona no APK Android.', 'error');
+                return;
+            }
+
+            try {
+                let perm = await LocalNotifications.checkPermissions();
+                if (perm.display !== 'granted') {
+                    perm = await LocalNotifications.requestPermissions();
+                }
+                if (perm.display !== 'granted') {
+                    showToast('Ative as permissões de notificação nas definições do telemóvel.', 'error');
+                    return;
+                }
+
+                if (typeof LocalNotifications.createChannel === 'function') {
+                    await LocalNotifications.createChannel({
+                        id: NOTIF_CHANNEL_ID,
+                        name: 'Avisos de Vencimento',
+                        description: 'Alertas 1 semana antes e no dia do vencimento às 12:00',
+                        importance: 4,
+                        visibility: 1,
+                        vibration: true
+                    });
+                }
+
+                const triggerDate = new Date(Date.now() + 5000);
+                await LocalNotifications.schedule({
+                    notifications: [{
+                        id: 999001,
+                        title: 'Contas de Casa — Teste de Alerta',
+                        body: 'As notificações das 12:00 estão configuradas corretamente!',
+                        channelId: NOTIF_CHANNEL_ID,
+                        schedule: {
+                            at: triggerDate,
+                            allowWhileIdle: true
+                        }
+                    }]
+                });
+
+                showToast('Notificação de teste agendada para daqui a 5 segundos!');
+            } catch (err) {
+                console.error('Erro ao testar notificação:', err);
+                showToast('Não foi possível agendar o teste.', 'error');
+            }
+        }
+
+        function openNotifModal() {
+            notifEnabledToggle.checked = notifConfig.enabled;
+            notifModal.classList.remove('hidden');
+            notifModal.classList.add('flex');
+            syncBillNotifications(false);
+        }
+
+        function closeNotifModal() {
+            notifModal.classList.add('hidden');
+            notifModal.classList.remove('flex');
+        }
+
         // ==========================================
         // Armazenamento Local
         // ==========================================
@@ -638,7 +965,10 @@
         function saveBills(triggerCloudSync = true) {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(bills));
+                syncBillNotifications(false);
                 if (triggerCloudSync) {
+                    cloudConfig.localUpdatedAt = new Date().toISOString();
+                    saveCloudConfig();
                     scheduleAutoSync();
                 }
             } catch (err) {
@@ -648,7 +978,7 @@
         }
 
         // ==========================================
-        // Sincronização Google Drive (Apps Script) & JSON
+        // Sincronização Bidirecional Google Drive (Apps Script) & JSON
         // ==========================================
 
         function loadCloudConfig() {
@@ -659,7 +989,8 @@
                     cloudConfig = {
                         scriptUrl: typeof parsed.scriptUrl === 'string' ? parsed.scriptUrl.trim() : '',
                         autoSync: parsed.autoSync !== undefined ? Boolean(parsed.autoSync) : true,
-                        lastSync: parsed.lastSync || null
+                        lastSync: parsed.lastSync || null,
+                        localUpdatedAt: parsed.localUpdatedAt || (bills.length > 0 ? (parsed.lastSync || null) : null)
                     };
                 }
             } catch (err) {
@@ -758,13 +1089,19 @@
                 return;
             }
 
+            if (isSyncInFlight && !isManual) return;
+            isSyncInFlight = true;
             updateSyncStatus('syncing');
 
             try {
+                const timestamp = isManual || !cloudConfig.localUpdatedAt
+                    ? new Date().toISOString()
+                    : cloudConfig.localUpdatedAt;
+
                 const payload = JSON.stringify({
                     app: 'contas_casa',
                     version: APP_VERSION,
-                    updatedAt: new Date().toISOString(),
+                    updatedAt: timestamp,
                     bills: bills
                 });
 
@@ -780,6 +1117,7 @@
                     throw new Error(`HTTP ${response.status}`);
                 }
 
+                cloudConfig.localUpdatedAt = timestamp;
                 cloudConfig.lastSync = new Date().toISOString();
                 saveCloudConfig();
                 updateSyncStatus('synced');
@@ -788,11 +1126,96 @@
                 console.error('Erro na sincronização com o Drive:', err);
                 updateSyncStatus('error');
                 if (isManual) showToast('Erro ao enviar backup para o Drive.', 'error');
+            } finally {
+                isSyncInFlight = false;
             }
         }
 
         /**
-         * Descarrega e restaura as contas do Google Drive via GET
+         * Sincronização bidirecional inteligente (multi-dispositivo):
+         * Verifica primeiro os dados no Google Drive antes de enviar, evitando que
+         * um segundo telemóvel vazio apague os dados do primeiro e mantendo ambos atualizados.
+         */
+        async function smartSyncWithDrive({ silent = true } = {}) {
+            const url = cloudConfig.scriptUrl.trim();
+            if (!url || !cloudConfig.autoSync) return;
+
+            if (!navigator.onLine) {
+                updateSyncStatus('error');
+                return;
+            }
+
+            // Não interromper um envio agendado que o utilizador acabou de fazer
+            if (syncDebounceTimer || isSyncInFlight) return;
+
+            isSyncInFlight = true;
+            updateSyncStatus('syncing');
+
+            try {
+                const response = await fetch(buildNoCacheUrl(url), {
+                    method: 'GET',
+                    cache: 'no-store'
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                const data = await response.json();
+                const remoteBills = Array.isArray(data) ? data : (Array.isArray(data.bills) ? data.bills : null);
+
+                if (!remoteBills) {
+                    throw new Error('Formato de dados inválido no Drive.');
+                }
+
+                const remoteUpdatedAt = data && typeof data.updatedAt === 'string' ? data.updatedAt : null;
+                const remoteMs = parseIsoTimestamp(remoteUpdatedAt);
+                const localMs = parseIsoTimestamp(cloudConfig.localUpdatedAt);
+
+                const localIsFreshEmpty = bills.length === 0 && !cloudConfig.localUpdatedAt;
+                const remoteHasData = remoteBills.length > 0;
+
+                // Caso 1: Telemóvel novo/vazio ou Drive tem versão mais recente -> Descarregar do Drive
+                if ((localIsFreshEmpty && remoteHasData) || (remoteMs > localMs)) {
+                    const changed = JSON.stringify(bills) !== JSON.stringify(remoteBills);
+                    bills = remoteBills;
+                    cloudConfig.localUpdatedAt = remoteUpdatedAt || new Date().toISOString();
+                    cloudConfig.lastSync = new Date().toISOString();
+                    saveBills(false);
+                    saveCloudConfig();
+                    updateSyncStatus('synced');
+
+                    if (changed) {
+                        renderAll();
+                        showToast(silent ? 'Contas atualizadas do Drive!' : `${bills.length} contas sincronizadas do Drive!`);
+                    } else if (!silent) {
+                        showToast('Tudo sincronizado com o Google Drive!');
+                    }
+                    return;
+                }
+
+                // Caso 2: Dispositivo local tem alterações mais recentes (ex: editado offline) -> Enviar para o Drive
+                if (localMs > remoteMs || (bills.length > 0 && !remoteHasData && !remoteUpdatedAt)) {
+                    isSyncInFlight = false;
+                    await syncToDrive(!silent);
+                    return;
+                }
+
+                // Caso 3: Já estão sincronizados
+                cloudConfig.lastSync = new Date().toISOString();
+                saveCloudConfig();
+                updateSyncStatus('synced');
+                if (!silent) {
+                    showToast('Tudo já está atualizado com o Drive!');
+                }
+            } catch (err) {
+                console.error('Erro na sincronização inteligente com o Drive:', err);
+                updateSyncStatus('error');
+                if (!silent) showToast('Erro ao sincronizar com o Google Drive.', 'error');
+            } finally {
+                isSyncInFlight = false;
+            }
+        }
+
+        /**
+         * Descarrega e restaura forçadamente as contas do Google Drive via GET
          */
         async function restoreFromDrive() {
             const url = cloudConfig.scriptUrl.trim();
@@ -807,10 +1230,14 @@
                 return;
             }
 
+            isSyncInFlight = true;
             updateSyncStatus('syncing');
 
             try {
-                const response = await fetch(url, { method: 'GET' });
+                const response = await fetch(buildNoCacheUrl(url), {
+                    method: 'GET',
+                    cache: 'no-store'
+                });
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
                 const data = await response.json();
@@ -821,6 +1248,9 @@
                 }
 
                 bills = restoredBills;
+                cloudConfig.localUpdatedAt = (data && typeof data.updatedAt === 'string')
+                    ? data.updatedAt
+                    : new Date().toISOString();
                 saveBills(false);
                 cloudConfig.lastSync = new Date().toISOString();
                 saveCloudConfig();
@@ -832,19 +1262,26 @@
                 console.error('Erro ao restaurar do Drive:', err);
                 updateSyncStatus('error');
                 showToast('Erro ao restaurar dados do Drive.', 'error');
+            } finally {
+                isSyncInFlight = false;
             }
         }
 
         /**
-         * Verifica ligação e sincroniza em segundo plano ao abrir a aplicação
+         * Inicia sincronização bidirecional ao abrir a app e configura verificação periódica
          */
-        async function backgroundStartupSync() {
-            if (!cloudConfig.scriptUrl || !cloudConfig.autoSync) return;
-            if (!navigator.onLine) {
-                updateSyncStatus('error');
-                return;
+        function startRealtimeMultiDeviceSync() {
+            if (autoPullTimer) clearInterval(autoPullTimer);
+
+            if (cloudConfig.scriptUrl && cloudConfig.autoSync) {
+                smartSyncWithDrive({ silent: true });
             }
-            await syncToDrive(false);
+
+            autoPullTimer = setInterval(() => {
+                if (document.visibilityState === 'visible' && cloudConfig.scriptUrl && cloudConfig.autoSync) {
+                    smartSyncWithDrive({ silent: true });
+                }
+            }, AUTO_PULL_INTERVAL_MS);
         }
 
         /**
@@ -1419,6 +1856,19 @@
         document.getElementById('btnCloseModal').addEventListener('click', closeModal);
         document.getElementById('btnCancelModal').addEventListener('click', closeModal);
 
+        // Eventos Notificações
+        document.getElementById('btnOpenNotifications').addEventListener('click', openNotifModal);
+        document.getElementById('btnCloseNotif').addEventListener('click', closeNotifModal);
+        document.getElementById('btnDoneNotif').addEventListener('click', closeNotifModal);
+        document.getElementById('btnTestNotification').addEventListener('click', sendTestNotification);
+
+        notifEnabledToggle.addEventListener('change', async () => {
+            notifConfig.enabled = notifEnabledToggle.checked;
+            saveNotifConfig();
+            await syncBillNotifications(notifConfig.enabled);
+            showToast(notifConfig.enabled ? 'Alertas de vencimento ativados!' : 'Alertas desativados.');
+        });
+
         // Eventos Nuvem / Drive
         document.getElementById('btnOpenCloud').addEventListener('click', openCloudModal);
         syncStatusBtn.addEventListener('click', openCloudModal);
@@ -1430,9 +1880,10 @@
             saveCloudConfig();
             updateSyncStatus(cloudConfig.scriptUrl ? 'synced' : 'local');
             closeCloudModal();
-            showToast('Definições de nuvem guardadas!');
             if (cloudConfig.scriptUrl && cloudConfig.autoSync) {
-                syncToDrive(false);
+                smartSyncWithDrive({ silent: false });
+            } else {
+                showToast('Definições de nuvem guardadas!');
             }
         });
 
@@ -1468,6 +1919,10 @@
             if (e.target === deleteModal) closeDeleteModal();
         });
 
+        notifModal.addEventListener('click', (e) => {
+            if (e.target === notifModal) closeNotifModal();
+        });
+
         cloudModal.addEventListener('click', (e) => {
             if (e.target === cloudModal) closeCloudModal();
         });
@@ -1491,15 +1946,28 @@
             if (e.key === 'Escape') {
                 if (!billModal.classList.contains('hidden')) closeModal();
                 if (!deleteModal.classList.contains('hidden')) closeDeleteModal();
+                if (!notifModal.classList.contains('hidden')) closeNotifModal();
                 if (!restoreModal.classList.contains('hidden')) closeRestoreModal();
                 else if (!cloudModal.classList.contains('hidden')) closeCloudModal();
             }
         });
 
-        // Reagir a alterações de ligação à internet
+        // Sincronizar automaticamente ao voltar para a app ou recuperar internet
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && cloudConfig.scriptUrl && cloudConfig.autoSync) {
+                smartSyncWithDrive({ silent: true });
+            }
+        });
+
+        window.addEventListener('focus', () => {
+            if (cloudConfig.scriptUrl && cloudConfig.autoSync) {
+                smartSyncWithDrive({ silent: true });
+            }
+        });
+
         window.addEventListener('online', () => {
             if (cloudConfig.scriptUrl && cloudConfig.autoSync) {
-                syncToDrive(false);
+                smartSyncWithDrive({ silent: true });
             }
         });
 
@@ -1565,8 +2033,10 @@
         // Inicialização
         loadBills();
         loadCloudConfig();
+        loadNotifConfig();
         renderAll();
-        backgroundStartupSync();
+        startRealtimeMultiDeviceSync();
+        syncBillNotifications(true);
 
         // Esconder suavemente o ecrã de abertura
         const splashScreen = document.getElementById('splashScreen');
