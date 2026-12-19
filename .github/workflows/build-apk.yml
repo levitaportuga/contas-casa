@@ -19,10 +19,33 @@ jobs:
           node-version: '20'
 
       - name: Configurar Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - name: Configurar chave de assinatura fixa (para atualizar sem desinstalar)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Chave fixa encontrada nos Secrets! A restaurar..."
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$HOME/.android/debug.keystore"
+          else
+            echo "Secret ANDROID_KEYSTORE_BASE64 ainda não configurado. A gerar chave fixa pela 1.ª vez..."
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=ContasDeCasa,O=Android,C=PT"
+            base64 -w 0 "$HOME/.android/debug.keystore" > keystore_base64.txt
+            echo "GENERATED_NEW_KEY=true" >> $GITHUB_ENV
+          fi
 
       - name: Preparar ficheiros web
         run: |
@@ -96,7 +119,13 @@ jobs:
           npx capacitor-assets generate --android --iconBackgroundColor '#0f172a' --splashBackgroundColor '#0b1120'
           npx cap sync android
 
-      - name: Compilar APK (Debug)
+      - name: Atualizar número da versão automaticamente
+        run: |
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Compilar APK (Debug com chave fixa)
         run: |
           cd android
           chmod +x gradlew
@@ -107,3 +136,97 @@ jobs:
         with:
           name: Contas-de-Casa-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Disponibilizar chave Base64 (apenas na 1.ª vez)
+        if: ${{ env.GENERATED_NEW_KEY == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chave-Assinatura-Base64-GUARDAR-NOS-SECRETS
+          path: keystore_base64.txt
+
+
+2. Guardar a Chave Fixa no GitHub (só precisas de fazer isto 1 vez!)
+
+Assim que fizeres commit do workflow acima, ele vai correr e gerar dois ficheiros em Actions > Artifacts:
+
+Contas-de-Casa-APK (o teu APK já assinado com a nova chave fixa).
+
+Chave-Assinatura-Base64-GUARDAR-NOS-SECRETS (um .zip com o ficheiro keystore_base64.txt).
+
+Segue estes 4 passos rápidos:
+
+Descarrega o Chave-Assinatura-Base64-GUARDAR-NOS-SECRETS, abre o ficheiro keystore_base64.txt e copia todo o texto lá dentro.
+
+No teu repositório do GitHub, vai a Settings (Definições) > Secrets and variables > Actions.
+
+Clica em New repository secret:
+
+Name: ANDROID_KEYSTORE_BASE64
+
+Secret: cola o texto que copiaste do keystore_base64.txt.
+
+Clica em Add secret.
+
+Nota importante: Como a app que já tens instalada no telemóvel (se já instalaste uma versão anterior) tinha uma chave aleatória, terás de desinstalar essa versão antiga apenas esta última vez e instalar o novo APK gerado com a chave fixa. A partir daí, todas as futuras atualizações vão instalar-se diretamente por cima sem nunca mais precisares de desinstalar!
+
+Parte 2: Sincronização em tempo real no Google Drive
+
+Acede a script.google.com com a tua conta Google.
+
+Clica em Novo projeto e dá-lhe o nome Contas de Casa Backup.
+
+Apaga o código inicial e cola o script abaixo:
+
+const FILE_NAME = 'contas_casa_backup.json';
+
+function getOrCreateBackupFile() {
+  const files = DriveApp.getFilesByName(FILE_NAME);
+  if (files.hasNext()) {
+    return files.next();
+  }
+  const initialData = JSON.stringify({
+    app: 'contas_casa',
+    updatedAt: new Date().toISOString(),
+    bills: []
+  }, null, 2);
+  return DriveApp.createFile(FILE_NAME, initialData, MimeType.PLAIN_TEXT);
+}
+
+function doGet() {
+  try {
+    const file = getOrCreateBackupFile();
+    const content = file.getBlob().getDataAsString();
+    return ContentService
+      .createTextOutput(content)
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const raw = e && e.postData ? e.postData.contents : '';
+    if (!raw) {
+      throw new Error('Corpo do pedido vazio.');
+    }
+    // Validar JSON antes de gravar
+    JSON.parse(raw);
+
+    const file = getOrCreateBackupFile();
+    file.setContent(raw);
+
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        status: 'ok',
+        updatedAt: new Date().toISOString()
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
