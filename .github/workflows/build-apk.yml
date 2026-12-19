@@ -95,31 +95,52 @@ jobs:
           npx capacitor-assets generate --android --iconBackgroundColor '#0f172a' --splashBackgroundColor '#0b1120'
           npx cap sync android
 
-      - name: Configurar chave fixa e forçar assinatura no Gradle
+      - name: Configurar assinatura Release e versão no Gradle
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          KEYSTORE_PATH="android/app/fixed.keystore"
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "✅ SECRET ANDROID_KEYSTORE_BASE64 ENCONTRADO! A restaurar chave fixa..."
-            echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$KEYSTORE_PATH"
+          KEYSTORE_PATH="android/app/release.keystore"
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "✅ SECRETS DE ASSINATURA ENCONTRADOS! A restaurar release.keystore..."
+            if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "❌ ERRO: Falta configurar KEYSTORE_PASSWORD, KEY_ALIAS ou KEY_PASSWORD nos Secrets!"
+              exit 1
+            fi
+            echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$KEYSTORE_PATH"
           else
-            echo "⚠️ SECRET ANDROID_KEYSTORE_BASE64 NÃO ENCONTRADO! A gerar nova chave fixa..."
+            echo "⚠️ SECRET KEYSTORE_BASE64 NÃO ENCONTRADO! A gerar nova chave Release..."
+            GEN_PASS="ContasCasa2026!"
+            GEN_ALIAS="contascasa"
             keytool -genkeypair -v \
               -keystore "$KEYSTORE_PATH" \
               -storetype PKCS12 \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
+              -storepass "$GEN_PASS" \
+              -alias "$GEN_ALIAS" \
+              -keypass "$GEN_PASS" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=ContasDeCasa,O=Android,C=PT"
-            base64 -w 0 "$KEYSTORE_PATH" > keystore_base64.txt
+
+            B64_VALUE=$(base64 -w 0 "$KEYSTORE_PATH")
+            cat << EOF > secrets_para_guardar.txt
+          KEYSTORE_BASE64=$B64_VALUE
+          KEYSTORE_PASSWORD=$GEN_PASS
+          KEY_ALIAS=$GEN_ALIAS
+          KEY_PASSWORD=$GEN_PASS
+          EOF
+
+            echo "KEYSTORE_PASSWORD=$GEN_PASS" >> $GITHUB_ENV
+            echo "KEY_ALIAS=$GEN_ALIAS" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=$GEN_PASS" >> $GITHUB_ENV
             echo "GENERATED_NEW_KEY=true" >> $GITHUB_ENV
           fi
 
-          # Forçar o Gradle a usar explicitamente o ficheiro fixed.keystore e atualizar versão
+          # Configurar signingConfigs.release e atualizar versionCode/versionName no build.gradle
           python3 - << 'PYEOF'
           import os, re
 
@@ -131,20 +152,24 @@ jobs:
           content = re.sub(r'versionCode\s+\d+', f'versionCode {run_num}', content)
           content = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.0.{run_num}"', content)
 
-          signing_block = """
-              signingConfigs {
-                  fixed {
-                      storeFile file("fixed.keystore")
-                      storePassword "android"
-                      keyAlias "androiddebugkey"
-                      keyPassword "android"
+          # 1. Associar signingConfigs.release ao buildType release
+          content = re.sub(
+              r'(buildTypes\s*\{\s*release\s*\{)',
+              r'\1\n            signingConfig signingConfigs.release',
+              content,
+              count=1
+          )
+
+          # 2. Inserir bloco signingConfigs antes de buildTypes
+          signing_block = """    signingConfigs {
+                  release {
+                      storeFile file("release.keystore")
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword System.getenv("KEY_PASSWORD")
                   }
               }
-              buildTypes {
-                  debug {
-                      signingConfig signingConfigs.fixed
-                  }
-          """
+              buildTypes {"""
 
           content = content.replace("buildTypes {", signing_block, 1)
 
@@ -155,25 +180,29 @@ jobs:
           echo "=== Versão configurada ==="
           grep -E "versionCode|versionName" android/app/build.gradle
 
-      - name: Compilar APK com assinatura fixa
+      - name: Compilar APK Release assinado
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || env.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || env.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || env.KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Verificar assinatura do APK gerado
+      - name: Verificar assinatura do APK Release gerado
         run: |
-          keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -E "Owner:|SHA256:"
+          keytool -printcert -jarfile android/app/build/outputs/apk/release/app-release.apk | grep -E "Owner:|SHA256:"
 
-      - name: Disponibilizar APK para download
+      - name: Disponibilizar APK Release para download
         uses: actions/upload-artifact@v4
         with:
           name: Contas-de-Casa-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
-      - name: Disponibilizar chave Base64 (apenas na 1.ª vez)
+      - name: Disponibilizar os 4 Secrets (apenas na 1.ª vez se ainda não existirem)
         if: ${{ env.GENERATED_NEW_KEY == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Chave-Assinatura-Base64-GUARDAR-NOS-SECRETS
-          path: keystore_base64.txt
+          name: Secrets-Assinatura-GUARDAR-NO-GITHUB
+          path: secrets_para_guardar.txt
