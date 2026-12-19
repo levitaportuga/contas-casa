@@ -86,14 +86,34 @@ jobs:
             cp assets/icon.png assets/splash.png
           fi
 
-      - name: Instalar e configurar Capacitor
+      - name: Instalar e configurar Capacitor (com Notificações Locais)
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/local-notifications@6 @capacitor/assets
           npx cap init "Contas de Casa" "com.contascasa.app" --web-dir=www
           npx cap add android
           npx capacitor-assets generate --android --iconBackgroundColor '#0f172a' --splashBackgroundColor '#0b1120'
           npx cap sync android
+
+      - name: Configurar permissões de notificação no AndroidManifest
+        run: |
+          python3 - << 'PYEOF'
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          perms = [
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
+              '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />'
+          ]
+
+          to_add = [p for p in perms if p not in content]
+          if to_add:
+              content = content.replace("<application", "\n    ".join(to_add) + "\n\n    <application", 1)
+              with open(manifest_path, "w", encoding="utf-8") as f:
+                  f.write(content)
+          PYEOF
 
       - name: Configurar assinatura Release e versão no Gradle
         env:
