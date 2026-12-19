@@ -97,30 +97,48 @@ jobs:
 
       - name: Configurar assinatura Release e versão no Gradle
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RAW_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RAW_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RAW_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RAW_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           KEYSTORE_PATH="android/app/release.keystore"
 
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "✅ SECRETS DE ASSINATURA ENCONTRADOS! A restaurar release.keystore..."
-            if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+          # Limpar espaços e quebras de linha invisíveis (comum ao copiar no telemóvel)
+          CLEAN_B64=$(printf '%s' "$RAW_KEYSTORE_BASE64" | tr -d ' \t\r\n')
+          CLEAN_STORE_PASS=$(printf '%s' "$RAW_KEYSTORE_PASSWORD" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          CLEAN_ALIAS=$(printf '%s' "$RAW_KEY_ALIAS" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          CLEAN_KEY_PASS=$(printf '%s' "$RAW_KEY_PASSWORD" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+
+          if [ -n "$CLEAN_B64" ]; then
+            echo "✅ SECRET KEYSTORE_BASE64 ENCONTRADO! A restaurar release.keystore..."
+            if [ -z "$CLEAN_STORE_PASS" ] || [ -z "$CLEAN_ALIAS" ] || [ -z "$CLEAN_KEY_PASS" ]; then
               echo "❌ ERRO: Falta configurar KEYSTORE_PASSWORD, KEY_ALIAS ou KEY_PASSWORD nos Secrets!"
               exit 1
             fi
-            echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$KEYSTORE_PATH"
+            printf '%s' "$CLEAN_B64" | base64 --decode > "$KEYSTORE_PATH"
+
+            # Validar imediatamente a password antes de compilar
+            if ! keytool -list -keystore "$KEYSTORE_PATH" -storepass "$CLEAN_STORE_PASS" >/dev/null 2>&1; then
+              echo "❌ ERRO: A password em KEYSTORE_PASSWORD não abre esta chave!"
+              if keytool -list -keystore "$KEYSTORE_PATH" -storepass "android" >/dev/null 2>&1; then
+                echo "💡 DETETADO: O texto em KEYSTORE_BASE64 é a chave antiga (password 'android', alias 'androiddebugkey')."
+                echo "👉 Solução: Apaga o Secret KEYSTORE_BASE64 no GitHub e volta a correr o workflow 1 vez para gerar os 4 Secrets corretos."
+              fi
+              exit 1
+            fi
+            echo "✅ Chave validada com sucesso!"
           else
             echo "⚠️ SECRET KEYSTORE_BASE64 NÃO ENCONTRADO! A gerar nova chave Release..."
-            GEN_PASS="ContasCasa2026!"
-            GEN_ALIAS="contascasa"
+            CLEAN_STORE_PASS="ContasCasa2026!"
+            CLEAN_ALIAS="contascasa"
+            CLEAN_KEY_PASS="ContasCasa2026!"
             keytool -genkeypair -v \
               -keystore "$KEYSTORE_PATH" \
               -storetype PKCS12 \
-              -storepass "$GEN_PASS" \
-              -alias "$GEN_ALIAS" \
-              -keypass "$GEN_PASS" \
+              -storepass "$CLEAN_STORE_PASS" \
+              -alias "$CLEAN_ALIAS" \
+              -keypass "$CLEAN_KEY_PASS" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
@@ -129,20 +147,24 @@ jobs:
             B64_VALUE=$(base64 -w 0 "$KEYSTORE_PATH")
             cat << EOF > secrets_para_guardar.txt
           KEYSTORE_BASE64=$B64_VALUE
-          KEYSTORE_PASSWORD=$GEN_PASS
-          KEY_ALIAS=$GEN_ALIAS
-          KEY_PASSWORD=$GEN_PASS
+          KEYSTORE_PASSWORD=$CLEAN_STORE_PASS
+          KEY_ALIAS=$CLEAN_ALIAS
+          KEY_PASSWORD=$CLEAN_KEY_PASS
           EOF
 
-            echo "KEYSTORE_PASSWORD=$GEN_PASS" >> $GITHUB_ENV
-            echo "KEY_ALIAS=$GEN_ALIAS" >> $GITHUB_ENV
-            echo "KEY_PASSWORD=$GEN_PASS" >> $GITHUB_ENV
             echo "GENERATED_NEW_KEY=true" >> $GITHUB_ENV
           fi
 
-          # Configurar signingConfigs.release e atualizar versionCode/versionName no build.gradle
-          python3 - << 'PYEOF'
-          import os, re
+          # Guardar credenciais limpas num ficheiro local para o Gradle (evita erros de caracteres especiais)
+          python3 - "$CLEAN_STORE_PASS" "$CLEAN_ALIAS" "$CLEAN_KEY_PASS" << 'PYEOF'
+          import os, re, sys
+
+          store_pass, key_alias, key_pass = sys.argv[1], sys.argv[2], sys.argv[3]
+
+          with open("android/keystore.properties", "w", encoding="utf-8") as f:
+              f.write(f"storePassword={store_pass}\n")
+              f.write(f"keyAlias={key_alias}\n")
+              f.write(f"keyPassword={key_pass}\n")
 
           gradle_path = "android/app/build.gradle"
           with open(gradle_path, "r", encoding="utf-8") as f:
@@ -152,7 +174,6 @@ jobs:
           content = re.sub(r'versionCode\s+\d+', f'versionCode {run_num}', content)
           content = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.0.{run_num}"', content)
 
-          # 1. Associar signingConfigs.release ao buildType release
           content = re.sub(
               r'(buildTypes\s*\{\s*release\s*\{)',
               r'\1\n            signingConfig signingConfigs.release',
@@ -160,13 +181,14 @@ jobs:
               count=1
           )
 
-          # 2. Inserir bloco signingConfigs antes de buildTypes
-          signing_block = """    signingConfigs {
+          signing_block = """    def ksProps = new Properties()
+              ksProps.load(new FileInputStream(rootProject.file("keystore.properties")))
+              signingConfigs {
                   release {
                       storeFile file("release.keystore")
-                      storePassword System.getenv("KEYSTORE_PASSWORD")
-                      keyAlias System.getenv("KEY_ALIAS")
-                      keyPassword System.getenv("KEY_PASSWORD")
+                      storePassword ksProps["storePassword"]
+                      keyAlias ksProps["keyAlias"]
+                      keyPassword ksProps["keyPassword"]
                   }
               }
               buildTypes {"""
@@ -181,10 +203,6 @@ jobs:
           grep -E "versionCode|versionName" android/app/build.gradle
 
       - name: Compilar APK Release assinado
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || env.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS || env.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || env.KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
