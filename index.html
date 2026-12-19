@@ -478,6 +478,11 @@
         </div>
     </div>
 
+    <!-- Versão da Aplicação (Canto inferior direito) -->
+    <div id="appVersionBadge" class="fixed z-30 pointer-events-none select-none text-[11px] font-mono text-slate-500/90 bg-surface-950/75 backdrop-blur-sm px-2 py-0.5 rounded-md border border-slate-800/70" style="bottom: calc(0.5rem + env(safe-area-inset-bottom)); right: calc(0.75rem + env(safe-area-inset-right));">
+        v1.0.1
+    </div>
+
     <script>
         /**
          * Gestão de Contas de Casa
@@ -485,6 +490,7 @@
          * backup manual JSON, filtros por estado, cálculo de vencimentos e cópia rápida.
          */
 
+        const APP_VERSION = '1.0.1';
         const STORAGE_KEY = 'contas_casa_pt_v1';
         const CLOUD_CONFIG_KEY = 'contas_casa_cloud_config_v1';
 
@@ -545,6 +551,12 @@
         const toastEl = document.getElementById('toast');
         const toastIcon = document.getElementById('toastIcon');
         const toastMessage = document.getElementById('toastMessage');
+
+        // Badge da Versão
+        const appVersionBadge = document.getElementById('appVersionBadge');
+        if (appVersionBadge) {
+            appVersionBadge.textContent = `v${APP_VERSION}`;
+        }
 
         // ==========================================
         // Utilitários de Formatação, Datas e Segurança
@@ -751,6 +763,7 @@
             try {
                 const payload = JSON.stringify({
                     app: 'contas_casa',
+                    version: APP_VERSION,
                     updatedAt: new Date().toISOString(),
                     bills: bills
                 });
@@ -831,7 +844,6 @@
                 updateSyncStatus('error');
                 return;
             }
-            // Se houver dados locais, envia para garantir atualização; caso contrário, verifica apenas a ligação
             await syncToDrive(false);
         }
 
@@ -842,6 +854,7 @@
             try {
                 const dataStr = JSON.stringify({
                     app: 'contas_casa',
+                    version: APP_VERSION,
                     exportedAt: new Date().toISOString(),
                     bills: bills
                 }, null, 2);
